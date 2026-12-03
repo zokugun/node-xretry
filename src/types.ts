@@ -1,0 +1,48 @@
+import type { Result } from '@zokugun/xtry';
+
+export type MaybeArray<T> = T | T[];
+export type MaybePromise<T> = T | Promise<T>;
+
+type RetryOptionsBase<E> = {
+	calculateDelay?: CalculateDelay;
+	delayDrift?: number;
+	delayFactor?: number;
+	delayJitter?: number;
+	maxDelay?: number;
+	minDelay?: number;
+	// invoked on each failure
+	onFailed?: MaybeArray<RetryFailedHook<E>>;
+	retries?: number;
+	// decide if this failure should consume a retry
+	shouldCountAttempt?: RetryCountAttemptHook<E>;
+	signal?: AbortSignal | null;
+	softFail?: boolean;
+	timeout?: number;
+	unref?: boolean;
+};
+
+export type RetryOptionsCreateError<E> = E extends string
+	? { createError?: (reason: RetryErrorReason, operationalError?: unknown) => MaybePromise<E> }
+	: { createError: (reason: RetryErrorReason, operationalError?: unknown) => MaybePromise<E> };
+
+export type RetryOptions<E = RetryErrorReason> = RetryOptionsBase<E> & RetryOptionsCreateError<E>;
+
+export type RetryErrorReason = 'aborted' | 'exhausted';
+
+export type RetryContext = {
+	attempt: number;
+	delay: number;
+	retries: number;
+	tick: number;
+};
+
+export type RetryCountAttemptHook<E> = (error: E, context: Readonly<RetryContext>, options: RetryOptions<E>, startTime: number) => MaybePromise<Result<boolean, E>>;
+export type RetryFailedHook<E> = (error: E, context: Readonly<RetryContext>, options: RetryOptions<E>, startTime: number) => MaybePromise<Result<void, E>>;
+
+export type CalculateDelay = (tick: number, options: CalculateDelayOptions) => MaybePromise<number>;
+export type CalculateDelayOptions = {
+	factor: number;
+	jitter: number;
+	max: number;
+	min: number;
+};
