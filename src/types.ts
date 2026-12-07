@@ -5,7 +5,7 @@ export type MaybePromise<T> = T | Promise<T>;
 
 type RetryOptionsBase<E> = {
 	attemptTimeout?: number;
-	calculateDelay?: CalculateDelay;
+	calculateDelay?: CalculateDelay<E>;
 	calculateTimeout?: CalculateTimeout<E>;
 	delayDrift?: number;
 	delayFactor?: number;
@@ -41,7 +41,7 @@ export type RetryContext = {
 export type RetryCountAttemptHook<E> = (error: E, context: Readonly<RetryContext>, options: RetryOptions<E>, startTime: number) => MaybePromise<Result<boolean, E>>;
 export type RetryFailedHook<E> = (error: E, context: Readonly<RetryContext>, options: RetryOptions<E>, startTime: number) => MaybePromise<Result<void, E>>;
 
-export type CalculateDelay = (tick: number, options: CalculateDelayOptions) => MaybePromise<number>;
+export type CalculateDelay<E> = (context: Readonly<RetryContext>, delayOptions: CalculateDelayOptions, retryOptions: RetryOptions<E>, startTime: number) => MaybePromise<number>;
 export type CalculateDelayOptions = {
 	factor: number;
 	jitter: number;

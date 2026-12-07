@@ -35,7 +35,7 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 		}
 	}
 
-	const calcDelay = options.calculateDelay ?? calculateDelay;
+	// const calcDelay = options.calculateDelay ?? calculateDelay;
 	const calcOptions: CalculateDelayOptions = {
 		factor: options.delayFactor ?? 0,
 		jitter: options.delayJitter ?? 0,
@@ -56,15 +56,7 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 	do {
 		let attemptSignal = signal;
 
-		if(options.attemptTimeout) {
-			if(signal) {
-				attemptSignal = AbortSignal.any([AbortSignal.timeout(options.attemptTimeout), signal]);
-			}
-			else {
-				attemptSignal = AbortSignal.timeout(options.attemptTimeout);
-			}
-		}
-		else if(options.calculateTimeout) {
+		if(options.calculateTimeout) {
 			const timeout = await options.calculateTimeout(Object.freeze({ ...context }), options, startTime);
 
 			if(signal) {
@@ -72,6 +64,14 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 			}
 			else {
 				attemptSignal = AbortSignal.timeout(timeout);
+			}
+		}
+		else if(options.attemptTimeout) {
+			if(signal) {
+				attemptSignal = AbortSignal.any([AbortSignal.timeout(options.attemptTimeout), signal]);
+			}
+			else {
+				attemptSignal = AbortSignal.timeout(options.attemptTimeout);
 			}
 		}
 
@@ -155,7 +155,12 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 			return err(await createError('exhausted', error));
 		}
 
-		context.delay = await calcDelay(context.tick, calcOptions);
+		if(options.calculateDelay) {
+			context.delay = await options.calculateDelay(Object.freeze({ ...context }), calcOptions, options, startTime);
+		}
+		else {
+			context.delay = calculateDelay(context.tick, calcOptions);
+		}
 
 		if(context.delay > 0) {
 			await new Promise((resolve) => {

@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 [Unreleased]
 ------------
 
+### Changed
+
+- give `CalculateDelay` function more flexibility
+
 ### Added
 
 - add `attemptTimeout` and `calculateTimeout` options to have a per-attempt timeout

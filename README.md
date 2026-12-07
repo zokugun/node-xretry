@@ -166,23 +166,24 @@ xretry<T, E>(operation): AsyncResult<T, E>
 
 Configuration for the retry loop. All fields are optional unless noted.
 
-| Field                | Type                                   | Default                 | Description                                                                                                       |
-| -------------------- | -------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `retries`            | `number`                               | `0`                     | Max attempts after first failure                                                                                  |
-| `minDelay`           | `number`                               | `1000`                  | Minimum delay in ms between retries                                                                               |
-| `maxDelay`           | `number`                               | `timeout` or `Infinity` | Cap on delay, clamped to `Number.POSITIVE_INFINITY`                                                               |
-| `delayFactor`        | `number`                               | `0`                     | Exponential factor. `0` = no backoff (fixed delay). `1` = linear. `2` = classic doubling                          |
-| `delayJitter`        | `number`                               | `0`                     | Random noise added to each delay                                                                                  |
-| `delayDrift`         | `number`                               | `10`                    | Max drift in ms when polling for timeout-based delays                                                             |
-| `attemptTimeout`     | `number`                               | —                       | Maximum duration of each operation attempt                                         |
-| `timeout`            | `number`                               | —                       | Hard limit on total retry duration via `AbortSignal.timeout`                                                      |
-| `signal`             | `AbortSignal \| null`                  | —                       | External abort signal. Combined with `timeout` if both are set                                                    |
-| `unref`              | `boolean`                              | `true`                  | Call `.unref()` on internal timers so Node won't keep the process alive                                           |
-| `softFail`           | `boolean`                              | `false`                 | If true, operation returns a `YResult`. An `issue` (soft failure) triggers retry; a hard error aborts immediately |
-| `onFailed`           | `RetryFailedHook \| RetryFailedHook[]` | —                       | Called after each failure. Return a failing result to short-circuit the loop                                      |
-| `shouldCountAttempt` | `RetryCountAttemptHook`                | —                       | Decide whether a given error counts toward the retry limit. Return `ok(false)` to skip counting                   |
-| `createError`        | `(reason, operationalError) => E`      | `makeErrorFromReason`   | Custom error factory. Receives reason (`'aborted' \| 'exhausted'`) and the last operational error                 |
-| `calculateDelay`     | `CalculateDelay`                       | built-in                | Override delay calculation entirely                                                                               |
+| Field                | Type                                   | Default                 | Description                                                                                                                            |
+| -------------------- | -------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `attemptTimeout`     | `number`                               | —                       | Maximum duration of each attempt. On expiry, aborts its signal and retries; the operation should honor the signal to stop its own work |
+| `calculateDelay`     | `CalculateDelay<E>`                    | built-in                | Override delay calculation entirely                                                                                                    |
+| `calculateTimeout`   | `CalculateTimeout<E>`                  | —                       | Calculate the timeout in ms for each attempt. Ignored when `attemptTimeout` is set                                                     |
+| `createError`        | `(reason, operationalError) => E`      | `makeErrorFromReason`   | Custom error factory. Receives reason (`'aborted' \| 'exhausted'`) and the last operational error                                      |
+| `delayDrift`         | `number`                               | `10`                    | Max drift in ms when polling for timeout-based delays                                                                                  |
+| `delayFactor`        | `number`                               | `0`                     | Exponential factor. `0` = no backoff (fixed delay). `1` = linear. `2` = classic doubling                                               |
+| `delayJitter`        | `number`                               | `0`                     | Random noise added to each delay                                                                                                       |
+| `maxDelay`           | `number`                               | `timeout` or `Infinity` | Cap on delay, clamped to `Number.POSITIVE_INFINITY`                                                                                    |
+| `minDelay`           | `number`                               | `1000`                  | Minimum delay in ms between retries                                                                                                    |
+| `onFailed`           | `RetryFailedHook \| RetryFailedHook[]` | —                       | Called after each failure. Return a failing result to short-circuit the loop                                                           |
+| `retries`            | `number`                               | `0`                     | Max attempts after first failure                                                                                                       |
+| `shouldCountAttempt` | `RetryCountAttemptHook`                | —                       | Decide whether a given error counts toward the retry limit. Return `ok(false)` to skip counting                                        |
+| `signal`             | `AbortSignal \| null`                  | —                       | External abort signal. Combined with `timeout` if both are set                                                                         |
+| `softFail`           | `boolean`                              | `false`                 | If true, operation returns a `YResult`. An `issue` (soft failure) triggers retry; a hard error aborts immediately                      |
+| `timeout`            | `number`                               | —                       | Hard limit on total retry duration via `AbortSignal.timeout`                                                                           |
+| `unref`              | `boolean`                              | `true`                  | Call `.unref()` on internal timers so Node won't keep the process alive                                                                |
 
 ---
 
@@ -234,20 +235,49 @@ Return `ok(false)` to skip counting this failure toward the retry limit. Return 
 ### `CalculateDelay`
 
 ```typescript
-type CalculateDelay = (
-   tick: number,
-   options: CalculateDelayOptions
+type CalculateDelay<E> = (
+   context: Readonly<RetryContext>,
+   delayOptions: CalculateDelayOptions,
+   retryOptions: RetryOptions<E>,
+   startTime: number
 ) => MaybePromise<number>
+
+type CalculateDelayOptions = {
+   factor: number;
+   jitter: number;
+   max: number;
+   min: number;
+}
 ```
 
-Built-in behavior (when not overridden):
+The callback runs after a failed attempt when another retry will occur.
+- `context` includes the current `tick` and retry `attempt`
+- `delayOptions` contains the resolved delay settings
+- `retryOptions` is the options passed to `xretry`
+- `startTime` is the `performance.now()` value captured when `xretry` started.
+
+Built-in delay behavior (when not overridden):
 
 - If `factor > 0`: `delay = min * factor^(tick - 1)`
 - Then add/subtract a random amount up to `jitter`
 - Clamp between `min` and `max`
 - Round to integer ms
 
-**Note:** if `max === 0`, the built-in returns `0` immediately (no wait).
+---
+
+### `CalculateTimeout`
+
+Provide this option to calculate a per-attempt timeout dynamically:
+
+```typescript
+type CalculateTimeout<E> = (
+   context: Readonly<RetryContext>,
+   options: RetryOptions<E>,
+   startTime: number
+) => MaybePromise<number>
+```
+
+The callback runs before each attempt and returns its timeout in milliseconds.
 
 ---
 

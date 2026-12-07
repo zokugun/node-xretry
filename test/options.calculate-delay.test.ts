@@ -8,13 +8,13 @@ it('default', async () => { // {{{
 	const result = await xretry(() => err('failed'), {
 		delayFactor: 0,
 		delayJitter: 0,
-		minDelay: 20,
+		minDelay: 100,
 		retries: 3,
 	});
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[exhausted] failed');
-	expect(Date.now() - startTime).toBeBetween(60, 79);
+	expect(Date.now() - startTime).toBeBetween(300, 400);
 }); // }}}
 
 it('custom-10', async () => { // {{{
@@ -23,14 +23,14 @@ it('custom-10', async () => { // {{{
 	const result = await xretry(() => err('failed'), {
 		delayFactor: 0,
 		delayJitter: 0,
-		minDelay: 10,
+		minDelay: 50,
 		retries: 3,
-		calculateDelay: (tick, { min }) => tick * min,
+		calculateDelay: ({ tick }, { min }) => tick * min,
 	});
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[exhausted] failed');
-	expect(Date.now() - startTime).toBeBetween(60, 69);
+	expect(Date.now() - startTime).toBeBetween(300, 350);
 }); // }}}
 
 it('custom-20', async () => { // {{{
@@ -39,12 +39,12 @@ it('custom-20', async () => { // {{{
 	const result = await xretry(() => err('failed'), {
 		delayFactor: 0,
 		delayJitter: 0,
-		minDelay: 20,
+		minDelay: 100,
 		retries: 3,
-		calculateDelay: (tick, { min }) => tick * min,
+		calculateDelay: ({ tick }, { min }) => tick * min,
 	});
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[exhausted] failed');
-	expect(Date.now() - startTime).toBeBetween(120, 139);
+	expect(Date.now() - startTime).toBeBetween(600, 700);
 }); // }}}
