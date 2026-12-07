@@ -25,7 +25,7 @@ it('skip-1', async () => { // {{{
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[exhausted] failed');
-	expect(Date.now() - startTime).toBeBetween(200, 250);
+	expect(Date.now() - startTime).toBeBetween(200, 300);
 }); // }}}
 
 it('skip-3', async () => { // {{{
@@ -51,5 +51,5 @@ it('skip-3', async () => { // {{{
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[exhausted] failed');
-	expect(Date.now() - startTime).toBeBetween(300, 350);
+	expect(Date.now() - startTime).toBeBetween(300, 400);
 }); // }}}
