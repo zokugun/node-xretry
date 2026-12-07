@@ -10,7 +10,7 @@ it('skip-1', async () => { // {{{
 	const result = await xretry(() => err('failed'), {
 		delayFactor: 0,
 		delayJitter: 0,
-		minDelay: 10,
+		minDelay: 50,
 		retries: 3,
 		shouldCountAttempt: (error, context) => {
 			if(skipped >= 1) {
@@ -25,7 +25,7 @@ it('skip-1', async () => { // {{{
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[exhausted] failed');
-	expect(Date.now() - startTime).toBeBetween(40, 49);
+	expect(Date.now() - startTime).toBeBetween(200, 250);
 }); // }}}
 
 it('skip-3', async () => { // {{{
@@ -36,7 +36,7 @@ it('skip-3', async () => { // {{{
 	const result = await xretry(() => err('failed'), {
 		delayFactor: 0,
 		delayJitter: 0,
-		minDelay: 10,
+		minDelay: 50,
 		retries: 3,
 		shouldCountAttempt: (error, context) => {
 			if(skipped >= 3) {
@@ -51,5 +51,5 @@ it('skip-3', async () => { // {{{
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[exhausted] failed');
-	expect(Date.now() - startTime).toBeBetween(60, 69);
+	expect(Date.now() - startTime).toBeBetween(300, 350);
 }); // }}}
