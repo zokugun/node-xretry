@@ -87,10 +87,10 @@
 	},
 	"overrides": {
 		"@typescript-eslint/typescript-estree": {
-			"minimatch": "11.0.8"
+			"minimatch": "11.0.10"
 		},
 		"eslint-plugin-import-x": {
-			"minimatch": "11.0.8"
+			"minimatch": "11.0.10"
 		},
 		"micromark-extension-math": {
 			"katex": "0.18.2"
