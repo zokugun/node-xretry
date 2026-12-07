@@ -5,6 +5,7 @@ import { err, ok } from '@zokugun/xtry';
 
 import { calculateDelay } from './utils/calculate-delay.js';
 import { makeErrorFromReason } from './utils/make-error-from-reason.js';
+import { runOperationWithAbort } from './utils/run-operation-with-abort.js';
 import { setAbortableTimeout } from './utils/set-abortable-timeout.js';
 
 export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, string, string>>, options: RetryOptions<string> & { softFail: true }): AsyncResult<T, string>;
@@ -53,10 +54,40 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 	const startTime = performance.now();
 
 	do {
+		let attemptSignal = signal;
+
+		if(options.attemptTimeout) {
+			if(signal) {
+				attemptSignal = AbortSignal.any([AbortSignal.timeout(options.attemptTimeout), signal]);
+			}
+			else {
+				attemptSignal = AbortSignal.timeout(options.attemptTimeout);
+			}
+		}
+		else if(options.calculateTimeout) {
+			const timeout = await options.calculateTimeout(Object.freeze({ ...context }), options, startTime);
+
+			if(signal) {
+				attemptSignal = AbortSignal.any([AbortSignal.timeout(timeout), signal]);
+			}
+			else {
+				attemptSignal = AbortSignal.timeout(timeout);
+			}
+		}
+
+		const outcome = await runOperationWithAbort(operation, attemptSignal);
+
 		let error: E;
 
-		if(softFail) {
-			const result = await operation(signal) as YResult<T, E, E>;
+		if(outcome.aborted) {
+			if(signal?.aborted) {
+				return err(await createError('aborted'));
+			}
+
+			error = await createError('aborted');
+		}
+		else if(softFail) {
+			const result = outcome.value as YResult<T, E, E>;
 
 			if(result.fails) {
 				return result;
@@ -68,7 +99,7 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 			error = result.issue;
 		}
 		else {
-			const result = await operation(signal);
+			const result = outcome.value;
 
 			if(!result.fails) {
 				return ok(result.value);

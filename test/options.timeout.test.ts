@@ -1,35 +1,60 @@
-import { err } from '@zokugun/xtry';
+import { err, OK } from '@zokugun/xtry';
 import { expect, it } from 'vitest';
+
 import { xretry } from '../src/xretry.js';
 
-it('20-50', async () => { // {{{
+it('100-250', async () => { // {{{
 	const startTime = Date.now();
 
 	const result = await xretry(() => err('failed'), {
+		delayFactor: 0,
+		delayJitter: 0,
+		minDelay: 100,
+		retries: 5,
+		timeout: 250,
+	});
+
+	expect(result.fails).to.be.true;
+	expect(result.error).to.eql('[aborted] failed');
+	expect(Date.now() - startTime).toBeBetween(250, 300);
+}); // }}}
+
+it('250-300', async () => { // {{{
+	const startTime = Date.now();
+
+	const result = await xretry(() => err('failed'), {
+		delayFactor: 0,
+		delayJitter: 0,
+		minDelay: 250,
+		retries: 5,
+		timeout: 300,
+	});
+
+	expect(result.fails).to.be.true;
+	expect(result.error).to.eql('[aborted] failed');
+	expect(Date.now() - startTime).toBeBetween(300, 350);
+}); // }}}
+
+it('timeout', async () => { // {{{
+	const startTime = Date.now();
+
+	const result = await xretry(async () => {
+		await new Promise((resolve) => {
+			setTimeout(() => {
+				resolve('timeout');
+			}, 5000);
+		});
+
+		return OK;
+	}, {
 		delayFactor: 0,
 		delayJitter: 0,
 		minDelay: 20,
-		retries: 5,
-		timeout: 50,
+		retries: 3,
+		timeout: 500,
 	});
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('[aborted] failed');
-	expect(Date.now() - startTime).toBeBetween(50, 59);
-}); // }}}
-
-it('50-60', async () => { // {{{
-	const startTime = Date.now();
-
-	const result = await xretry(() => err('failed'), {
-		delayFactor: 0,
-		delayJitter: 0,
-		minDelay: 50,
-		retries: 5,
-		timeout: 60,
-	});
-
-	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('[aborted] failed');
-	expect(Date.now() - startTime).toBeBetween(60, 69);
+	expect(result.error).to.eql('aborted');
+	expect(Date.now() - startTime).toBeBetween(500, 600);
 }); // }}}

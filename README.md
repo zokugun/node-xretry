@@ -174,6 +174,7 @@ Configuration for the retry loop. All fields are optional unless noted.
 | `delayFactor`        | `number`                               | `0`                     | Exponential factor. `0` = no backoff (fixed delay). `1` = linear. `2` = classic doubling                          |
 | `delayJitter`        | `number`                               | `0`                     | Random noise added to each delay                                                                                  |
 | `delayDrift`         | `number`                               | `10`                    | Max drift in ms when polling for timeout-based delays                                                             |
+| `attemptTimeout`     | `number`                               | —                       | Maximum duration of each operation attempt                                         |
 | `timeout`            | `number`                               | —                       | Hard limit on total retry duration via `AbortSignal.timeout`                                                      |
 | `signal`             | `AbortSignal \| null`                  | —                       | External abort signal. Combined with `timeout` if both are set                                                    |
 | `unref`              | `boolean`                              | `true`                  | Call `.unref()` on internal timers so Node won't keep the process alive                                           |

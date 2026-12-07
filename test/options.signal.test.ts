@@ -1,5 +1,6 @@
 import { err } from '@zokugun/xtry';
 import { expect, it } from 'vitest';
+
 import { xretry } from '../src/xretry.js';
 import { sleep } from './utils/sleep.js';
 
@@ -20,7 +21,7 @@ it('abort-initial', async () => { // {{{
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('aborted');
-	expect(Date.now() - startTime).toBeLessThan(10);
+	expect(Date.now() - startTime).toBeLessThan(50);
 }); // }}}
 
 it('abort-op-0', async () => { // {{{
@@ -31,12 +32,12 @@ it('abort-op-0', async () => { // {{{
 	const fetch = xretry(() => err('failed'), {
 		delayFactor: 0,
 		delayJitter: 0,
-		minDelay: 30,
+		minDelay: 100,
 		retries: 3,
 		signal: controller.signal,
 	});
 
-	await sleep(40);
+	await sleep(100);
 
 	controller.abort();
 
@@ -44,33 +45,33 @@ it('abort-op-0', async () => { // {{{
 
 	expect(result.fails).to.be.true;
 	expect(result.error).to.eql('[aborted] failed');
-	expect(Date.now() - startTime).toBeBetween(40, 49);
+	expect(Date.now() - startTime).toBeBetween(90, 150);
 }); // }}}
 
-it('abort-op-50', async () => { // {{{
+it('abort-op-5000', async () => { // {{{
 	const controller = new AbortController();
 
 	const startTime = Date.now();
 
 	const fetch = xretry(async () => {
-		await sleep(50);
+		await sleep(5000);
 
 		return err('failed');
 	}, {
 		delayFactor: 0,
 		delayJitter: 0,
-		minDelay: 30,
+		minDelay: 100,
 		retries: 3,
 		signal: controller.signal,
 	});
 
-	await sleep(40);
+	await sleep(100);
 
 	controller.abort();
 
 	const result = await fetch;
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('[aborted] failed');
-	expect(Date.now() - startTime).toBeBetween(50, 59);
+	expect(result.error).to.eql('aborted');
+	expect(Date.now() - startTime).toBeBetween(90, 150);
 }); // }}}

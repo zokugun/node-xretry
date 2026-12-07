@@ -4,7 +4,9 @@ export type MaybeArray<T> = T | T[];
 export type MaybePromise<T> = T | Promise<T>;
 
 type RetryOptionsBase<E> = {
+	attemptTimeout?: number;
 	calculateDelay?: CalculateDelay;
+	calculateTimeout?: CalculateTimeout<E>;
 	delayDrift?: number;
 	delayFactor?: number;
 	delayJitter?: number;
@@ -46,3 +48,5 @@ export type CalculateDelayOptions = {
 	max: number;
 	min: number;
 };
+
+export type CalculateTimeout<E> = (context: Readonly<RetryContext>, options: RetryOptions<E>, startTime: number) => MaybePromise<number>;
