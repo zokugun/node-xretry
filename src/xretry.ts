@@ -1,19 +1,19 @@
 import type { AsyncResult, Result, YResult } from '@zokugun/xtry';
-import type { RetryOptions, RetryContext, CalculateDelayOptions, MaybePromise, RetryErrorReason } from './types.js';
+import type { RetryOptions, RetryContext, CalculateDelayOptions, MaybePromise, DefaultRetryError } from './types.js';
 
 import { err, ok } from '@zokugun/xtry';
 
 import { calculateDelay } from './utils/calculate-delay.js';
-import { makeErrorFromReason } from './utils/make-error-from-reason.js';
 import { runOperationWithAbort } from './utils/run-operation-with-abort.js';
 import { setAbortableTimeout } from './utils/set-abortable-timeout.js';
+import { toDefaultError } from './utils/to-default-error.js';
 
 export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, string, string>>, options: RetryOptions<string> & { softFail: true }): AsyncResult<T, string>;
-export async function xretry<T, E = RetryErrorReason>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, E, E>>, options: RetryOptions<E> & { softFail: true }): AsyncResult<T, E>;
+export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, E, E>>, options: RetryOptions<E> & { softFail: true }): AsyncResult<T, E>;
 export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, string>>, options?: RetryOptions<string>): AsyncResult<T, string>;
-export async function xretry<T, E = RetryErrorReason>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E>): AsyncResult<T, E>;
-export async function xretry<T, E = RetryErrorReason>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E> = {} as RetryOptions<E>): AsyncResult<T, E> {
-	const createError = options.createError ?? makeErrorFromReason<E>;
+export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E>): AsyncResult<T, E>;
+export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E> = {} as RetryOptions<E>): AsyncResult<T, E> {
+	const createError = options.createError ?? toDefaultError<E>;
 
 	let signal: AbortSignal | undefined;
 
@@ -81,10 +81,10 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 
 		if(outcome.aborted) {
 			if(signal?.aborted) {
-				return err(await createError('aborted'));
+				return err(await createError(signal.reason.code === DOMException.TIMEOUT_ERR ? 'timeout' : 'aborted', signal.reason));
 			}
 
-			error = await createError('aborted');
+			error = await createError('timeout', attemptSignal!.reason);
 		}
 		else if(softFail) {
 			const result = outcome.value as YResult<T, E, E>;
@@ -109,7 +109,7 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 		}
 
 		if(signal?.aborted) {
-			return err(await createError('aborted', error));
+			return err(await createError(signal.reason.code === DOMException.TIMEOUT_ERR ? 'timeout' : 'aborted', error));
 		}
 
 		if(options.onFailed) {
@@ -169,7 +169,7 @@ export async function xretry<T, E = RetryErrorReason>(operation: (signal?: Abort
 		}
 
 		if(signal?.aborted) {
-			return err(await createError('aborted', error));
+			return err(await createError(signal.reason.code === DOMException.TIMEOUT_ERR ? 'timeout' : 'aborted', error));
 		}
 	}
 	// eslint-disable-next-line no-constant-condition

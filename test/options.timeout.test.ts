@@ -15,7 +15,7 @@ it('100-250', async () => { // {{{
 	});
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('[aborted] failed');
+	expect(result.error).to.eql('[timeout] failed');
 	expect(Date.now() - startTime).toBeBetween(240, 300);
 }); // }}}
 
@@ -31,7 +31,7 @@ it('250-300', async () => { // {{{
 	});
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('[aborted] failed');
+	expect(result.error).to.eql('[timeout] failed');
 	expect(Date.now() - startTime).toBeBetween(290, 350);
 }); // }}}
 
@@ -55,6 +55,6 @@ it('timeout', async () => { // {{{
 	});
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('aborted');
+	expect(result.error).to.eql('[timeout] The operation was aborted due to timeout');
 	expect(Date.now() - startTime).toBeBetween(490, 600);
 }); // }}}

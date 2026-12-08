@@ -1,6 +1,8 @@
 export type {
 	CalculateDelay,
 	CalculateDelayOptions,
+	CalculateTimeout,
+	DefaultRetryError,
 	RetryContext,
 	RetryCountAttemptHook,
 	RetryErrorReason,

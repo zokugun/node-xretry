@@ -20,7 +20,7 @@ it('abort-initial', async () => { // {{{
 	});
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('aborted');
+	expect(result.error).to.eql('[aborted]');
 	expect(Date.now() - startTime).toBeLessThan(50);
 }); // }}}
 
@@ -72,6 +72,6 @@ it('abort-op-5000', async () => { // {{{
 	const result = await fetch;
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.eql('aborted');
+	expect(result.error).to.eql('[aborted] This operation was aborted');
 	expect(Date.now() - startTime).toBeBetween(90, 150);
 }); // }}}

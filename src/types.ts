@@ -23,13 +23,15 @@ type RetryOptionsBase<E> = {
 	unref?: boolean;
 };
 
-export type RetryOptionsCreateError<E> = E extends string
-	? { createError?: (reason: RetryErrorReason, operationalError?: unknown) => MaybePromise<E> }
-	: { createError: (reason: RetryErrorReason, operationalError?: unknown) => MaybePromise<E> };
+export type RetryOptionsCreateError<E> = [E] extends [string]
+	? { createError?: (reason: RetryErrorReason, cause?: unknown) => MaybePromise<E> }
+	: { createError: (reason: RetryErrorReason, cause?: unknown) => MaybePromise<E> };
 
-export type RetryOptions<E = RetryErrorReason> = RetryOptionsBase<E> & RetryOptionsCreateError<E>;
+export type RetryOptions<E = DefaultRetryError> = RetryOptionsBase<E> & RetryOptionsCreateError<E>;
 
-export type RetryErrorReason = 'aborted' | 'exhausted';
+export type RetryErrorReason = 'aborted' | 'exhausted' | 'timeout';
+
+export type DefaultRetryError = `[${RetryErrorReason}]${string}`;
 
 export type RetryContext = {
 	attempt: number;

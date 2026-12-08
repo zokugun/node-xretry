@@ -24,7 +24,7 @@ it('300-default-10', async () => { // {{{
 	const result = await fetch;
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.contains('failed');
+	expect(result.error).to.contains('aborted');
 	expect(Date.now() - startTime).toBeBetween(140, 200);
 }); // }}}
 
@@ -49,6 +49,6 @@ it('300-200', async () => { // {{{
 	const result = await fetch;
 
 	expect(result.fails).to.be.true;
-	expect(result.error).to.contains('failed');
+	expect(result.error).to.contains('aborted');
 	expect(Date.now() - startTime).toBeBetween(190, 250);
 }); // }}}
