@@ -10,6 +10,7 @@ type RetryOptionsBase<E> = {
 	delayDrift?: number;
 	delayFactor?: number;
 	delayJitter?: number;
+	failFast?: boolean;
 	maxDelay?: number;
 	minDelay?: number;
 	// invoked on each failure
@@ -18,7 +19,6 @@ type RetryOptionsBase<E> = {
 	// decide if this failure should consume a retry
 	shouldCountAttempt?: RetryCountAttemptHook<E>;
 	signal?: AbortSignal | null;
-	softFail?: boolean;
 	timeout?: number;
 	unref?: boolean;
 };
@@ -28,6 +28,7 @@ export type RetryOptionsCreateError<E> = [E] extends [string]
 	: { createError: (reason: RetryErrorReason, cause?: unknown) => MaybePromise<E> };
 
 export type RetryOptions<E = DefaultRetryError> = RetryOptionsBase<E> & RetryOptionsCreateError<E>;
+export type FailFastRetryOptions<E = DefaultRetryError> = RetryOptions<E> & { failFast: true };
 
 export type RetryErrorReason = 'aborted' | 'exhausted' | 'timeout';
 

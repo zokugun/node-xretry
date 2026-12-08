@@ -86,9 +86,9 @@ export async function main(): Promise<Result<string, string>> {
 }
 ```
 
-### 3. Soft-fail mode with a `YResult`
+### 3. fail-fast mode with a `YResult`
 
-Use soft-fail mode when the operation returns a `YResult`. It returns early on clear success or failure, and handles inconclusive states without throwing.
+Use fail-fast mode when the operation returns a `YResult`. It returns early on clear success or failure, and handles inconclusive states without throwing.
 
 ```typescript
 import type { AsyncResult, YResult } from '@zokugun/xtry';
@@ -117,7 +117,7 @@ function createSoftOperation(): (signal?: AbortSignal) => Promise<YResult<string
 export async function main(): AsyncResult<boolean, string> {
    const operation = createSoftOperation();
 
-   return xretry(operation, { softFail: true });
+   return xretry(operation, { failFast: true });
 }
 ```
 
@@ -144,13 +144,13 @@ function xretry<T, E = RetryErrorReason>(
 
 **Overloads:**
 
-When using `softFail: true`, the operation must return a `YResult<T, E, E>` instead of `Result<T, E>`. This lets you distinguish between hard errors (return immediately) and soft failures (retry).
+When using `failFast: true`, the operation must return a `YResult<T, E, E>` instead of `Result<T, E>`. This lets you distinguish between hard errors (return immediately) and soft failures (retry).
 
 ```typescript
-// softFail overload: returns YResult from operation
-xretry<T>(operation, { softFail: true }): AsyncResult<T, string>
+// failFast overload: returns YResult from operation
+xretry<T>(operation, { failFast: true }): AsyncResult<T, string>
 
-xretry<T, E>(operation, { softFail: true }): AsyncResult<T, E>
+xretry<T, E>(operation, { failFast: true }): AsyncResult<T, E>
 
 // normal overload: returns Result from operation
 xretry<T>(operation): AsyncResult<T, string>
@@ -175,13 +175,13 @@ Configuration for the retry loop. All fields are optional unless noted.
 | `delayDrift`         | `number`                                           | `10`                    | Max drift in ms when polling for timeout-based delays                                                                                  |
 | `delayFactor`        | `number`                                           | `0`                     | Exponential factor. `0` = no backoff (fixed delay). `1` = linear. `2` = classic doubling                                               |
 | `delayJitter`        | `number`                                           | `0`                     | Random noise added to each delay                                                                                                       |
+| `failFast`           | `boolean`                                          | `false`                 | If true, operation returns a `YResult`. An `issue` (soft failure) triggers retry; a hard error aborts immediately                      |
 | `maxDelay`           | `number`                                           | `timeout` or `Infinity` | Cap on delay, clamped to `Number.POSITIVE_INFINITY`                                                                                    |
 | `minDelay`           | `number`                                           | `1000`                  | Minimum delay in ms between retries                                                                                                    |
 | `onFailed`           | `RetryFailedHook \| RetryFailedHook[]`             | —                       | Called after each failure. Return a failing result to short-circuit the loop                                                           |
 | `retries`            | `number`                                           | `0`                     | Max attempts after first failure                                                                                                       |
 | `shouldCountAttempt` | `RetryCountAttemptHook`                            | —                       | Decide whether a given error counts toward the retry limit. Return `ok(false)` to skip counting                                        |
 | `signal`             | `AbortSignal \| null`                              | —                       | External abort signal. Combined with `timeout` if both are set                                                                         |
-| `softFail`           | `boolean`                                          | `false`                 | If true, operation returns a `YResult`. An `issue` (soft failure) triggers retry; a hard error aborts immediately                      |
 | `timeout`            | `number`                                           | —                       | Hard limit on total retry duration via `AbortSignal.timeout`                                                                           |
 | `unref`              | `boolean`                                          | `true`                  | Call `.unref()` on internal timers so Node won't keep the process alive                                                                |
 
@@ -297,7 +297,7 @@ The three reasons `xretry` can return an error:
 
 ## Caveats
 
-**`softFail` requires `YResult`.** If you set `softFail: true`, your operation must return a `YResult<T, E, E>` (from `@zokugun/xtry`). An `issue` field on that result triggers a retry; an actual error aborts immediately.
+**`failFast` requires `YResult`.** If you set `failFast: true`, your operation must return a `YResult<T, E, E>` (from `@zokugun/xtry`). An `issue` field on that result triggers a retry; an actual error aborts immediately.
 
 **Hooks can short-circuit.** Both `onFailed` and `shouldCountAttempt` may return `err(...)`. This stops the loop immediately and surfaces that error as the final result.
 

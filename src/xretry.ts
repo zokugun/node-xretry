@@ -1,5 +1,5 @@
 import type { AsyncResult, Result, YResult } from '@zokugun/xtry';
-import type { RetryOptions, RetryContext, CalculateDelayOptions, MaybePromise, DefaultRetryError } from './types.js';
+import type { RetryOptions, RetryContext, CalculateDelayOptions, MaybePromise, DefaultRetryError, FailFastRetryOptions } from './types.js';
 
 import { err, ok } from '@zokugun/xtry';
 
@@ -8,8 +8,8 @@ import { runOperationWithAbort } from './utils/run-operation-with-abort.js';
 import { setAbortableTimeout } from './utils/set-abortable-timeout.js';
 import { toDefaultError } from './utils/to-default-error.js';
 
-export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, string, string>>, options: RetryOptions<string> & { softFail: true }): AsyncResult<T, string>;
-export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, E, E>>, options: RetryOptions<E> & { softFail: true }): AsyncResult<T, E>;
+export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, string, string>>, options: FailFastRetryOptions<string>): AsyncResult<T, string>;
+export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, E, E>>, options: FailFastRetryOptions<E>): AsyncResult<T, E>;
 export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, string>>, options?: RetryOptions<string>): AsyncResult<T, string>;
 export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E>): AsyncResult<T, E>;
 export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E> = {} as RetryOptions<E>): AsyncResult<T, E> {
@@ -49,7 +49,7 @@ export async function xretry<T, E = DefaultRetryError>(operation: (signal?: Abor
 		tick: 0,
 	};
 	const drift = options.delayDrift ?? 10;
-	const softFail = options.softFail ?? false;
+	const failFast = options.failFast ?? false;
 	const unref = options.unref ?? true;
 	const startTime = performance.now();
 
@@ -86,7 +86,7 @@ export async function xretry<T, E = DefaultRetryError>(operation: (signal?: Abor
 
 			error = await createError('timeout', attemptSignal!.reason);
 		}
-		else if(softFail) {
+		else if(failFast) {
 			const result = outcome.value as YResult<T, E, E>;
 
 			if(result.fails) {

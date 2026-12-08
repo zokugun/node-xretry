@@ -8,13 +8,17 @@ The format is based on [Keep a Changelog][keepachangelog], and this project adhe
 [Unreleased]
 ------------
 
+### Breaking
+
+- rename the `softFail` option to `failFast`
+
 ### Changed
 
 - improve the default error type and the default error builder.
 
 ### Added
 
-- add `timeout` to `RetryErrorReason`
+- add `timeout` to `RetryErrorReason` enum
 
 [v0.2.0] | 2026-12-07
 ---------------------
