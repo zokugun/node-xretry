@@ -1,19 +1,22 @@
+import type { MaybePromise } from '@zokugun/ts-type-lite';
 import type { AsyncResult, Result, YResult } from '@zokugun/xtry';
-import type { RetryOptions, RetryContext, CalculateDelayOptions, MaybePromise, DefaultRetryError, FailFastRetryOptions } from './types.js';
+import type { RetryOptions, RetryContext, CalculateDelayOptions, DefaultRetryError, FailFastRetryOptions } from './types.js';
 
 import { err, ok } from '@zokugun/xtry';
 
-import { calculateDelay } from './utils/calculate-delay.js';
+import { calculateRetryDelayFallback } from './calculate-retry-delay-fallback.js';
+import { createRetryErrorFallback } from './create-retry-error-fallback.js';
 import { runOperationWithAbort } from './utils/run-operation-with-abort.js';
 import { setAbortableTimeout } from './utils/set-abortable-timeout.js';
-import { toDefaultError } from './utils/to-default-error.js';
 
-export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, string, string>>, options: FailFastRetryOptions<string>): AsyncResult<T, string>;
-export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<YResult<T, E, E>>, options: FailFastRetryOptions<E>): AsyncResult<T, E>;
-export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, string>>, options?: RetryOptions<string>): AsyncResult<T, string>;
-export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E>): AsyncResult<T, E>;
+type YSuccessValue<R> = Extract<R, { success: true }> extends { value: infer T } ? T : never;
+
+export async function xretry<T, E = DefaultRetryError, R extends YResult<T, E, E> = YResult<T, E, E>>(operation: (signal?: AbortSignal) => MaybePromise<R>, options: FailFastRetryOptions<E>): AsyncResult<YSuccessValue<R>, E>;
+export async function xretry<T, E = DefaultRetryError, P = unknown, R extends YResult<T, E, P> = YResult<T, E, P>>(operation: (signal?: AbortSignal) => MaybePromise<R>, options: FailFastRetryOptions<E>): AsyncResult<YSuccessValue<R>, E>;
+export async function xretry<T>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, string>>, options?: RetryOptions<string> & { failFast?: false }): AsyncResult<T, string>;
+export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E> & { failFast?: false }): AsyncResult<T, E>;
 export async function xretry<T, E = DefaultRetryError>(operation: (signal?: AbortSignal) => MaybePromise<Result<T, E>>, options: RetryOptions<E> = {} as RetryOptions<E>): AsyncResult<T, E> {
-	const createError = options.createError ?? toDefaultError<E>;
+	const createError = options.createError ?? createRetryErrorFallback<E>;
 
 	let signal: AbortSignal | undefined;
 
@@ -35,7 +38,6 @@ export async function xretry<T, E = DefaultRetryError>(operation: (signal?: Abor
 		}
 	}
 
-	// const calcDelay = options.calculateDelay ?? calculateDelay;
 	const calcOptions: CalculateDelayOptions = {
 		factor: options.delayFactor ?? 0,
 		jitter: options.delayJitter ?? 0,
@@ -159,7 +161,7 @@ export async function xretry<T, E = DefaultRetryError>(operation: (signal?: Abor
 			context.delay = await options.calculateDelay(Object.freeze({ ...context }), calcOptions, options, startTime);
 		}
 		else {
-			context.delay = calculateDelay(context.tick, calcOptions);
+			context.delay = calculateRetryDelayFallback(context.tick, calcOptions);
 		}
 
 		if(context.delay > 0) {

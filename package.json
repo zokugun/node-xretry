@@ -50,8 +50,8 @@
 		"watch:test": "tsc-watch -p test"
 	},
 	"dependencies": {
-		"@zokugun/is-it-type": "0.8.1",
-		"@zokugun/xtry": "0.12.2"
+		"@zokugun/is-it-type": "0.9.1",
+		"@zokugun/xtry": "0.13.1"
 	},
 	"devDependencies": {
 		"@commitlint/cli": "20.5.3",
@@ -70,8 +70,8 @@
 		"@zokugun/eslint-config-style": "0.3.1",
 		"@zokugun/eslint-config-test": "0.2.0",
 		"@zokugun/eslint-config-ts": "0.3.2",
-		"@zokugun/fs-extra-plus": "0.8.1",
-		"@zokugun/tsc-leda": "0.9.5",
+		"@zokugun/ts-type-lite": "0.1.2",
+		"@zokugun/tsc-leda": "0.10.5",
 		"@zokugun/vitest-toolkit": "0.4.1",
 		"@zokugun/xlint-deps": "0.3.0",
 		"eslint": "10.16.0",
@@ -86,11 +86,20 @@
 		"yaml": "2.9.1"
 	},
 	"overrides": {
+		"@cacheable/memory": "2.2.0",
+		"@cacheable/utils": "2.5.0",
 		"@typescript-eslint/typescript-estree": {
 			"minimatch": "11.0.10"
 		},
+		"eslint": {
+			"file-entry-cache": "11.1.5"
+		},
 		"eslint-plugin-import-x": {
 			"minimatch": "11.0.10"
+		},
+		"flat-cache": {
+			"cacheable": "2.5.0",
+			"hookified": "1.15.0"
 		},
 		"micromark-extension-math": {
 			"katex": "0.18.2"

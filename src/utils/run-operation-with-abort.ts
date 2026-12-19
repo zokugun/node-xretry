@@ -1,4 +1,4 @@
-import type { MaybePromise } from '../types.js';
+import type { MaybePromise } from '@zokugun/ts-type-lite';
 
 type AbortOutcome<T> = { aborted: true } | { aborted: false; value: T };
 

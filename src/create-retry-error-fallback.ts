@@ -1,8 +1,8 @@
-import type { DefaultRetryError, RetryErrorReason } from '../types.js';
+import type { DefaultRetryError, RetryErrorReason } from '#/types.js';
 
 import { stringifyError } from '@zokugun/xtry';
 
-export function toDefaultError<E = DefaultRetryError>(reason: RetryErrorReason, error?: unknown): E {
+export function createRetryErrorFallback<E = DefaultRetryError>(reason: RetryErrorReason, error?: unknown): E {
 	if(error) {
 		const message = stringifyError(error);
 

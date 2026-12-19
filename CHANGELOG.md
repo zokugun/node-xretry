@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog][keepachangelog], and this project adheres to [Semantic Versioning][semver].
 
+[Unreleased]
+------------
+
+### Fixed
+
+- preserve success type when `failFast` option is used
+
+### Added
+
+- add `xretryWithIntent` function with retry intent and history
+- export `calculateRetryDelayFallback` and `createRetryErrorFallback`
+
 [v0.3.0] | 2026-12-08
 ---------------------
 

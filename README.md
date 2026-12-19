@@ -18,6 +18,7 @@ Features
 - **Attempt Counting Hook**: decide whether a specific error should consume an attempt
 - **Failure Hook**: run custom logic after each failed operation
 - **Result-Type Integration**: works with `Result` types for uniform success/failure handling
+- **Intent-Aware Retries**: pass retry intent and history to an operation, and adjust its arguments for the next attempt
 - **Early Return on Abort**: stops immediately when the abort signal fires
 
 Installation
@@ -94,7 +95,7 @@ Use fail-fast mode when the operation returns a `YResult`. It returns early on c
 import type { AsyncResult, YResult } from '@zokugun/xtry';
 
 import { xretry } from '@zokugun/xretry';
-import { err, yerr, yok } from '@zokugun/xtry';
+import { err, yech, yok } from '@zokugun/xtry';
 
 function createSoftOperation(): (signal?: AbortSignal) => Promise<YResult<string, string, string>> {
    let attempts = 0;
@@ -107,7 +108,7 @@ function createSoftOperation(): (signal?: AbortSignal) => Promise<YResult<string
       attempts += 1;
 
       if(attempts < 3) {
-         return yerr(`stale on attempt ${attempts}`);
+         return yech(`stale on attempt ${attempts}`);
       }
 
       return yok('fresh data');
@@ -118,6 +119,39 @@ export async function main(): AsyncResult<boolean, string> {
    const operation = createSoftOperation();
 
    return xretry(operation, { failFast: true });
+}
+```
+
+### 4. Retry with intent and history
+
+Use `xretryWithIntent` when an operation can explain why it needs another attempt. The next call receives a history of prior intents, and a merge function can update its arguments before that call.
+
+```typescript
+import type { RetryHistory, RetryIntent } from '@zokugun/xretry';
+import type { Result, YResult } from '@zokugun/xtry';
+
+import { xretryWithIntent } from '@zokugun/xretry';
+import { yok, yech } from '@zokugun/xtry';
+
+async function refresh(
+   history: RetryHistory<string>,
+   _signal: AbortSignal | undefined,
+   query: string,
+): Promise<YResult<string, string, RetryIntent<string>>> {
+   if(history.count('stale') === 0) {
+      return yech({ cause: 'stale', delay: 200 });
+   }
+
+   return yok(query);
+}
+
+export async function main(): Promise<Result<string, string>> {
+   return xretryWithIntent(
+      refresh,
+      ['initial query'],
+      { retries: 2 },
+      (args, intent): [string] => [intent.cause === 'stale' ? 'refreshed query' : args[0]]
+   );
 }
 ```
 
@@ -160,6 +194,30 @@ xretry<T, E>(operation): AsyncResult<T, E>
 
 ---
 
+### `xretryWithIntent`
+
+Retries an operation that returns a `YResult` with `RetryIntent` as its issue type. It passes the operation a history of previous intents and merges each retry's intent into the operation arguments before the next call.
+
+```typescript
+function xretryWithIntent<T, E, Args extends unknown[]>(
+   operation: RetryIntentOperation<T, E, Args>,
+   args: Args,
+   options: RetryOptions<E>,
+   merge: (base: Args, intent: RetryIntent<E>) => Args
+): AsyncResult<T, E>
+```
+
+An intent can provide an `error`, or a `cause` with optional `delay` and `shouldCountAttempt` overrides. `history.count()` returns the number of intents so far; `history.count(cause)` counts only matching causes, and `history.last()` returns the most recent intent. When an intent doesn't specify an override, the corresponding `calculateDelay` or `shouldCountAttempt` option (or its default) is used.
+
+---
+
+### Exported fallback helpers
+
+- `calculateRetryDelayFallback(tick, options)` calculates the built-in retry delay from `CalculateDelayOptions`.
+- `createRetryErrorFallback(reason, cause?)` creates the default error value for a retry failure.
+
+---
+
 ## Types
 
 ### `RetryOptions<E>`
@@ -171,7 +229,7 @@ Configuration for the retry loop. All fields are optional unless noted.
 | `attemptTimeout`     | `number`                                           | —                       | Maximum duration of each attempt. On expiry, aborts its signal and retries; the operation should honor the signal to stop its own work |
 | `calculateDelay`     | `CalculateDelay<E>`                                | built-in                | Override delay calculation entirely                                                                                                    |
 | `calculateTimeout`   | `CalculateTimeout<E>`                              | —                       | Calculate the timeout in ms for each attempt. Ignored when `attemptTimeout` is set                                                     |
-| `createError`        | `(reason: RetryErrorReason, cause?: unknown) => E` | `toDefaultError`        | Custom error factory. Receives reason and the last operational error                                                                   |
+| `createError`        | `(reason: RetryErrorReason, cause?: unknown) => E` | `createRetryErrorFallback` | Custom error factory. Receives reason and the last operational error                                                                   |
 | `delayDrift`         | `number`                                           | `10`                    | Max drift in ms when polling for timeout-based delays                                                                                  |
 | `delayFactor`        | `number`                                           | `0`                     | Exponential factor. `0` = no backoff (fixed delay). `1` = linear. `2` = classic doubling                                               |
 | `delayJitter`        | `number`                                           | `0`                     | Random noise added to each delay                                                                                                       |
@@ -229,6 +287,29 @@ type RetryCountAttemptHook<E> = (
 ```
 
 Return `ok(false)` to skip counting this failure toward the retry limit. Return `err(...)` to abort.
+
+---
+
+### `RetryIntent<E>`, `RetryHistory<E>`, and `RetryIntentOperation<T, E, Args>`
+
+These types describe the intent-aware API. An intent is either an error to associate with the retry, or a cause with optional per-intent retry delay and attempt-count settings.
+
+```typescript
+type RetryIntent<E> =
+   | { error: E; cause?: undefined; delay?: undefined; shouldCountAttempt?: undefined }
+   | { cause: string; delay?: number; error?: undefined; shouldCountAttempt?: boolean }
+
+type RetryHistory<E> = RetryIntent<E>[] & {
+   count: (cause?: string) => number;
+   last: () => RetryIntent<E> | undefined;
+}
+
+type RetryIntentOperation<T, E, Args extends unknown[]> = (
+   history: RetryHistory<E>,
+   signal: AbortSignal | undefined,
+   ...args: Args
+) => MaybePromise<YResult<T, E, RetryIntent<E>>>
+```
 
 ---
 

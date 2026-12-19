@@ -1,7 +1,7 @@
 import { err } from '@zokugun/xtry';
 import { expect, it } from 'vitest';
 
-import { xretry } from '../src/xretry.js';
+import { xretry } from '#/xretry.js';
 import { sleep } from './utils/sleep.js';
 
 it('abort-initial', async () => { // {{{

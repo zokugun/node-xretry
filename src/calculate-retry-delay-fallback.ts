@@ -1,6 +1,6 @@
-import { type CalculateDelayOptions } from '../types.js';
+import { type CalculateDelayOptions } from '#/types.js';
 
-export function calculateDelay(tick: number, { factor, jitter, max, min }: CalculateDelayOptions): number {
+export function calculateRetryDelayFallback(tick: number, { factor, jitter, max, min }: CalculateDelayOptions): number {
 	if(max === 0) {
 		return 0;
 	}

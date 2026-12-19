@@ -1,7 +1,7 @@
 import { err, OK } from '@zokugun/xtry';
 import { expect, it } from 'vitest';
 
-import { xretry } from '../src/xretry.js';
+import { xretry } from '#/xretry.js';
 
 it('100-250', async () => { // {{{
 	const startTime = Date.now();
